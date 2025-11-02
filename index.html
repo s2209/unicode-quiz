@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<title>Unicodeクイズ</title>
+<style>
+  :root {
+    --bg: #f5f7fa;
+    --accent: #4f46e5;
+    --accent-light: #6366f1;
+    --text: #333;
+    --card-bg: #fff;
+  }
+  body {
+    font-family: "Segoe UI", "Noto Sans JP", sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    text-align: center;
+    margin: 0;
+    padding: 40px;
+  }
+  h1 {
+    color: var(--accent);
+    margin-bottom: 20px;
+  }
+  .container {
+    background: var(--card-bg);
+    display: inline-block;
+    padding: 30px 40px;
+    border-radius: 16px;
+    box-shadow: 0 4px 20px rgba(0,0,0,0.1);
+  }
+  input {
+    padding: 10px;
+    font-size: 16px;
+    border: 1px solid #ccc;
+    border-radius: 8px;
+    width: 260px;
+    text-align: center;
+  }
+  button {
+    background: var(--accent);
+    color: white;
+    border: none;
+    padding: 8px 16px;
+    font-size: 15px;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: background 0.2s;
+  }
+  button:hover { background: var(--accent-light); }
+  .preset-btn {
+    background: #e0e7ff;
+    color: var(--accent);
+    border: none;
+    margin: 4px;
+    padding: 6px 12px;
+    border-radius: 8px;
+    font-size: 14px;
+    cursor: pointer;
+    transition: 0.2s;
+  }
+  .preset-btn:hover {
+    background: var(--accent);
+    color: white;
+  }
+  .quiz-area {
+    margin-top: 30px;
+  }
+  .chars {
+    display: flex;
+    justify-content: center;
+    gap: 80px;
+    margin: 20px 0;
+  }
+  .char-box {
+    background: var(--bg);
+    border-radius: 12px;
+    padding: 20px;
+    width: 120px;
+    height: 120px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 32px;
+    box-shadow: inset 0 0 8px rgba(0,0,0,0.1);
+    white-space: pre;
+  }
+  .result {
+    margin-top: 20px;
+    font-size: 18px;
+    font-weight: bold;
+  }
+  .score {
+    margin-top: 10px;
+    color: #666;
+  }
+  .preset-group {
+    margin-bottom: 12px;
+  }
+  .mode-group {
+    margin-top: 8px;
+  }
+</style>
+</head>
+<body>
+  <h1>🔤 Unicodeクイズ</h1>
+  <div class="container">
+    <p>範囲を指定（例：3040~309F,30A0~30FF）</p>
+
+    <div class="preset-group">
+      <button class="preset-btn" onclick="setPreset('ascii')">ASCII</button>
+      <button class="preset-btn" onclick="setPreset('hiragana')">ひらがな</button>
+      <button class="preset-btn" onclick="setPreset('katakana')">カタカナ</button>
+      <button class="preset-btn" onclick="setPreset('kanji')">漢字</button>
+      <button class="preset-btn" onclick="setPreset('he')">へ</button>
+      <button class="preset-btn" onclick="setPreset('emoji')">絵文字</button>
+    </div>
+
+    <input id="rangeInput" value="4E00~9FFF">
+    <br><br>
+
+    <div class="mode-group">
+      <label><input type="radio" name="mode" value="normal" checked> 通常モード（文字 vs 文字）</label><br>
+      <label><input type="radio" name="mode" value="code"> コードモード（文字 vs U+XXXX）</label>
+    </div>
+
+    <br>
+    <button onclick="startGame()">開始</button>
+
+    <div id="quiz" class="quiz-area" style="display:none;">
+      <div class="chars">
+        <div class="char-box" id="charA"></div>
+        <div class="char-box" id="charB"></div>
+      </div>
+      <div>
+        <button onclick="answer('A')">Aの方が先</button>
+        <button onclick="answer('B')">Bの方が先</button>
+      </div>
+      <div id="result" class="result"></div>
+      <div id="score" class="score"></div>
+    </div>
+  </div>
+
+<script>
+let codeA, codeB;
+let correct = 0, total = 0;
+let ranges = [];
+let currentMode = "normal";
+
+const presets = {
+  ascii:      "0000~007F",
+  hiragana:   "3040~309F",
+  katakana:   "30A0~30FF",
+  kanji:      "4E00~9FFF",
+  he:      "3078~307A,30D8~30DA",
+  emoji:      "1F600~1F64F"
+};
+
+const asciiNames = {
+  0x0000:"[NULL]",0x0001:"[SOH]",0x0002:"[STX]",0x0003:"[ETX]",0x0004:"[EOT]",
+  0x0005:"[ENQ]",0x0006:"[ACK]",0x0007:"[BEL]",0x0008:"[BS]",0x0009:"[HT]",
+  0x000A:"[LF]",0x000B:"[VT]",0x000C:"[FF]",0x000D:"[CR]",0x000E:"[SO]",
+  0x000F:"[SI]",0x0010:"[DLE]",0x0011:"[DC1]",0x0012:"[DC2]",0x0013:"[DC3]",
+  0x0014:"[DC4]",0x0015:"[NAK]",0x0016:"[SYN]",0x0017:"[ETB]",0x0018:"[CAN]",
+  0x0019:"[EM]",0x001A:"[SUB]",0x001B:"[ESC]",0x001C:"[FS]",0x001D:"[GS]",
+  0x001E:"[RS]",0x001F:"[US]",0x0020:"[space]",0x007F:"[DEL]"
+};
+
+function setPreset(name) {
+  document.getElementById('rangeInput').value = presets[name];
+}
+
+function parseRanges(input) {
+  const parts = input.split(",").map(s => s.trim()).filter(Boolean);
+  const result = [];
+  for (const part of parts) {
+    const [s, e] = part.split("~").map(x => parseInt(x, 16));
+    if (!isNaN(s) && !isNaN(e) && s < e) result.push([s, e]);
+  }
+  return result;
+}
+
+function startGame() {
+  const input = document.getElementById('rangeInput').value.trim();
+  ranges = parseRanges(input);
+  if (ranges.length === 0) {
+    alert("範囲の形式が不正です。例：3040~309F,30A0~30FF");
+    return;
+  }
+
+  correct = 0; total = 0;
+  currentMode = document.querySelector('input[name="mode"]:checked').value;
+
+  newQuestion();
+  document.getElementById('quiz').style.display = 'block';
+  updateScore();
+}
+
+function randomFromRanges() {
+  const [start, end] = ranges[Math.floor(Math.random() * ranges.length)];
+  return Math.floor(Math.random() * (end - start + 1)) + start;
+}
+
+function newQuestion() {
+  codeA = randomFromRanges();
+  do { codeB = randomFromRanges(); } while (codeA === codeB);
+
+  if (currentMode === "normal") {
+    document.getElementById('charA').textContent = displayChar(codeA);
+    document.getElementById('charB').textContent = displayChar(codeB);
+  } else {
+    document.getElementById('charA').textContent = displayChar(codeA);
+    document.getElementById('charB').textContent = "U+" + codeB.toString(16).toUpperCase().padStart(4,"0");
+  }
+
+  document.getElementById('result').textContent = '';
+}
+
+function displayChar(code) {
+  if (code <= 0x007F && asciiNames[code]) return asciiNames[code];
+  try {
+    const c = String.fromCodePoint(code);
+    if (/[\p{C}]/u.test(c)) return "[CTRL]";
+    return c;
+  } catch {
+    return "?";
+  }
+}
+
+function answer(choice) {
+  const correctChoice = codeA < codeB ? 'A' : 'B';
+  total++;
+  let msg;
+  if (choice === correctChoice) {
+    correct++;
+    msg = `✅ 正解！ A: U+${hex(codeA)} / B: U+${hex(codeB)}`;
+  } else {
+    msg = `❌ 不正解。A: U+${hex(codeA)} / B: U+${hex(codeB)}`;
+  }
+  document.getElementById('result').textContent = msg;
+  updateScore();
+  setTimeout(() => newQuestion(), 800);
+}
+
+function hex(num) {
+  return num.toString(16).toUpperCase().padStart(4,"0");
+}
+
+function updateScore() {
+  document.getElementById('score').textContent = `スコア: ${correct}/${total}`;
+}
+</script>
+</body>
+</html>
+
