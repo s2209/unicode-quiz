@@ -3,6 +3,8 @@
 <head>
 <meta charset="UTF-8">
 <title>Unicodeクイズ</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans&family=Noto+Sans+Symbols&family=Noto+Sans+Math&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP&family=Noto+Color+Emoji&display=swap" rel="stylesheet">
 <style>
   :root {
     --bg: #f5f7fa;
@@ -82,7 +84,8 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    font-size: 32px;
+    font-size: 64px;
+    font-family: "Noto Sans JP", "Noto Color Emoji", "Segoe UI Symbol", "Apple Color Emoji", "Symbola", "LastResort", sans-serif;
     box-shadow: inset 0 0 8px rgba(0,0,0,0.1);
     white-space: pre;
   }
@@ -158,13 +161,13 @@ const presets = {
 };
 
 const asciiNames = {
-  0x0000:"[NULL]",0x0001:"[SOH]",0x0002:"[STX]",0x0003:"[ETX]",0x0004:"[EOT]",
+  0x0000:"[NUL]",0x0001:"[SOH]",0x0002:"[STX]",0x0003:"[ETX]",0x0004:"[EOT]",
   0x0005:"[ENQ]",0x0006:"[ACK]",0x0007:"[BEL]",0x0008:"[BS]",0x0009:"[HT]",
   0x000A:"[LF]",0x000B:"[VT]",0x000C:"[FF]",0x000D:"[CR]",0x000E:"[SO]",
   0x000F:"[SI]",0x0010:"[DLE]",0x0011:"[DC1]",0x0012:"[DC2]",0x0013:"[DC3]",
   0x0014:"[DC4]",0x0015:"[NAK]",0x0016:"[SYN]",0x0017:"[ETB]",0x0018:"[CAN]",
   0x0019:"[EM]",0x001A:"[SUB]",0x001B:"[ESC]",0x001C:"[FS]",0x001D:"[GS]",
-  0x001E:"[RS]",0x001F:"[US]",0x0020:"[space]",0x007F:"[DEL]"
+  0x001E:"[RS]",0x001F:"[US]",0x0020:"[SP]",0x007F:"[DEL]"
 };
 
 function setPreset(name) {
@@ -176,7 +179,7 @@ function parseRanges(input) {
   const result = [];
   for (const part of parts) {
     const [s, e] = part.split("~").map(x => parseInt(x, 16));
-    if (!isNaN(s) && !isNaN(e) && s < e) result.push([s, e]);
+    if (!isNaN(s) && !isNaN(e) && s <= e) result.push([s, e]);
   }
   return result;
 }
@@ -186,6 +189,25 @@ function startGame() {
   ranges = parseRanges(input);
   if (ranges.length === 0) {
     alert("範囲の形式が不正です。例：3040~309F,30A0~30FF");
+    return;
+  }
+  
+  let found = false;
+  let first = null;
+  outer:
+  for (const [s, e] of ranges) {
+    for (let c = s; c <= e; c++) {
+      if (first === null) {
+        first = c;
+      } else if (c !== first) {
+        found = true;
+        break outer;
+      }
+    }
+  }
+
+  if (!found) {
+    alert("範囲の合計文字数が2文字未満です。異なる文字が2文字以上ある範囲を指定してください。");
     return;
   }
 
@@ -207,24 +229,28 @@ function newQuestion() {
   do { codeB = randomFromRanges(); } while (codeA === codeB);
 
   if (currentMode === "normal") {
-    document.getElementById('charA').textContent = displayChar(codeA);
-    document.getElementById('charB').textContent = displayChar(codeB);
+    document.getElementById('charA').textContent = displayChar(codeA).text;
+    document.getElementById('charB').textContent = displayChar(codeB).text;
+    document.getElementById('charA').style.fontSize = displayChar(codeA).size;
+    document.getElementById('charB').style.fontSize = displayChar(codeB).size;
   } else {
-    document.getElementById('charA').textContent = displayChar(codeA);
+    document.getElementById('charA').textContent = displayChar(codeA).text;
     document.getElementById('charB').textContent = "U+" + codeB.toString(16).toUpperCase().padStart(4,"0");
+    document.getElementById('charA').style.fontSize = displayChar(codeA).size;
+    document.getElementById('charB').style.fontSize = "32px";
   }
 
   document.getElementById('result').textContent = '';
 }
 
 function displayChar(code) {
-  if (code <= 0x007F && asciiNames[code]) return asciiNames[code];
+  if (code <= 0x007F && asciiNames[code]) return { text: asciiNames[code], size: "48px" };
   try {
     const c = String.fromCodePoint(code);
-    if (/[\p{C}]/u.test(c)) return "[CTRL]";
-    return c;
+    //if (/[\p{C}]/u.test(c)) return "[CTRL]";
+    return { text: c, size: "64px" };
   } catch {
-    return "?";
+    return { text: "?", size: "64px" };
   }
 }
 
